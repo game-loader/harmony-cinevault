@@ -12,6 +12,37 @@ import {
 
 const PAGE = 60;
 
+class PosterDataSource implements IDataSource {
+  private items: MediaItem[] = [];
+  private listeners: DataChangeListener[] = [];
+
+  totalCount(): number {
+    return this.items.length;
+  }
+
+  getData(index: number): MediaItem {
+    return this.items[index];
+  }
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    if (this.listeners.indexOf(listener) < 0) {
+      this.listeners.push(listener);
+    }
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    const index = this.listeners.indexOf(listener);
+    if (index >= 0) {
+      this.listeners.splice(index, 1);
+    }
+  }
+
+  replace(items: MediaItem[]): void {
+    this.items = items;
+    this.listeners.forEach((listener: DataChangeListener) => listener.onDataReloaded());
+  }
+}
+
 class Cursor {
   prov: MediaProvider;
   start: number = 0;
@@ -38,7 +69,8 @@ export struct LibraryGrid {
   /** Increment from the parent to force a reload (e.g. sources changed). */
   @Prop @Watch('onReloadToken') reloadToken: number = 0;
 
-  @State private items: MediaItem[] = [];
+  private posters: PosterDataSource = new PosterDataSource();
+  @State @Watch('onItemsChanged') private items: MediaItem[] = [];
   @State private total: number = 0;
   @State private loading: boolean = true;
   @State private loadingMore: boolean = false;
@@ -68,6 +100,10 @@ export struct LibraryGrid {
     }
     this.reload(false);
     this.loadGenres();
+  }
+
+  onItemsChanged(): void {
+    this.posters.replace(this.items);
   }
 
   onReloadToken(): void {
@@ -456,7 +492,7 @@ export struct LibraryGrid {
       } else {
         Refresh({ refreshing: $$this.refreshing, promptText: '正在刷新…' }) {
           Grid() {
-            ForEach(this.items, (it: MediaItem) => {
+            LazyForEach(this.posters, (it: MediaItem) => {
               GridItem() {
                 MediaCard({
                   item: it,
