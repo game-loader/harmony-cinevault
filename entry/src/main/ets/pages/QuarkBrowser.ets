@@ -87,7 +87,6 @@ struct QuarkBrowserPage {
       if (seq !== this.loadSeq) {
         return;
       }
-      list.forEach((f: QuarkFile) => QuarkProvider.rememberFile(this.sourceId, f));
       this.files = list;
     } catch (e) {
       if (seq === this.loadSeq) {

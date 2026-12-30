@@ -38,7 +38,8 @@ const TMDB_SIZES: number[] = [92, 154, 185, 342, 500, 780, 1280];
 export class QuarkProvider implements MediaProvider, FileLister {
   readonly config: SourceConfig;
   private static holders: Map<string, ApiHolder> = new Map<string, ApiHolder>();
-  /** Files seen in the browser that may not be in LibraryDb (for direct 'file-<fid>' playback). */
+  /** Recent direct plays may need metadata before the file is indexed in LibraryDb. */
+  private static readonly FILE_CACHE_LIMIT: number = 64;
   private static fileCache: Map<string, QuarkFile> = new Map<string, QuarkFile>();
   private lastSaveMs: number = 0;
 
@@ -133,7 +134,16 @@ export class QuarkProvider implements MediaProvider, FileLister {
   }
 
   static rememberFile(sourceId: string, f: QuarkFile): void {
-    QuarkProvider.fileCache.set(sourceId + '/' + f.fid, f);
+    const cache = QuarkProvider.fileCache;
+    const key = sourceId + '/' + f.fid;
+    cache.delete(key);
+    if (cache.size >= QuarkProvider.FILE_CACHE_LIMIT) {
+      const oldest = cache.keys().next();
+      if (!oldest.done) {
+        cache.delete(oldest.value);
+      }
+    }
+    cache.set(key, f);
   }
 
   static fileItemId(fid: string): string {
@@ -732,7 +742,6 @@ export class QuarkProvider implements MediaProvider, FileLister {
             lf.size = f.size;
             lf.updatedAt = f.updatedAt;
             out.push(lf);
-            QuarkProvider.rememberFile(this.config.id, f);
           }
           progress.total = out.length;
           progress.current = t.path.length > 0 ? t.path : '/';
